@@ -2,6 +2,8 @@ import numpy as np
 from PIL import Image
 from pathlib import Path
 
+
+#Task 2
 class ColorTranslator:
     def __init__(self, color):
         self.color = np.array(color, dtype = float)
@@ -23,14 +25,10 @@ class ColorTranslator:
         rgb[:,:,2] = np.clip((1.164*(color[:,:,0]-16) + 2.018*(color[:,:,1]-128)), 0, 255)
         return rgb
 
-    def rgb_yub_rgb(self):
+    def rgb_yuv_rgb(self):
         color = self.color
-        
         result1 = self.rgb_to_yuv()
-
-
         result2 = self.yuv_to_rgb(result1)
-
         return result2
 
 
@@ -39,21 +37,30 @@ image = Image.open(path)
 # image.show()
 
 image = image.convert("RGB")
-color = np.array(image)
+color = np.array(image)      #color in RGB format
 
 
 translator = ColorTranslator(color)
 
-result = translator.rgb_yub_rgb()
+result1 = translator.rgb_to_yuv()
+result1 = result1.astype(np.uint8)
+image_result1 = Image.fromarray(result1)
 
-result = result.astype(np.uint8)
-image_result = Image.fromarray(result)
+result2 = translator.yuv_to_rgb(result1)
+result2 = result2.astype(np.uint8)
+image_result2 = Image.fromarray(result2)
 
-image_result.show()
+result3 = translator.rgb_yuv_rgb()
+result3 = result3.astype(np.uint8)
+image_result3 = Image.fromarray(result3)
 
-difference = np.abs(color.astype(float) - result)
+save_image1 = Path("data/image1_rgb_to_yuv.jpg")
+image_result1.save(save_image1)
 
-print("Diferencia máxima:", np.max(difference))
-print("Diferencia media:", np.mean(difference))
+save_image2 = Path("data/image1_yuv_to_rgb.jpg")
+image_result2.save(save_image2)
 
-# ficar les altres!
+save_image3 = Path("data/image1_rgb_yuv_rgb.jpg")
+image_result3.save(save_image3)
+
+#Task 3
