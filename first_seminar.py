@@ -1,4 +1,6 @@
 import numpy as np
+from PIL import Image
+from pathlib import Path
 
 class ColorTranslator:
     def __init__(self, color):
@@ -7,33 +9,51 @@ class ColorTranslator:
     def rgb_to_yuv(self):
         color = self.color
         yuv = np.array(color)
-        yuv[:,:,0] = 0.299*color[:,:,0] + 0.587*color[:,:,1] + 0.114*color[:,:,2]
-        yuv[:,:,1]  = -0.147*color[:,:,0] - 0.289*color[:,:,1] + 0.436*color[:,:,2]
-        yuv[:,:,2] = 0.615*color[:,:,0] -0.515*color[:,:,1] -0.100*color[:,:,2]
+        yuv[:,:,0] = 0.257*color[:,:,0] + 0.504*color[:,:,1] + 0.098*color[:,:,2] + 16
+        yuv[:,:,1]  = -0.148*color[:,:,0] - 0.291*color[:,:,1] + 0.439*color[:,:,2] + 128
+        yuv[:,:,2] = 0.439*color[:,:,0] -0.368*color[:,:,1] -0.071*color[:,:,2] + 128
         return yuv
 
 
-    def yuv_to_rgb(self):
-        color = self.color
+    def yuv_to_rgb(self, color):
         rgb = np.array(color)
         # poder el max no està bé
-        rgb[:,:,0] = max(min(color[:,:,0]+1.402*(color[:,:,2]-128), 255), 0)
-        rgb[:,:,1]  = max(min(color[:,:,0] - 0.344136*(color[:,:,1]-128) -0.714136*(color[:,:,2]-128), 255), 0)
-        rgb[:,:,2] = max(min(color[:,:,0] + 1.772*(color[:,:,1]-128), 255), 0)
+        rgb[:,:,0] = np.clip((1.164*(color[:,:,0]-16) + 1.596*(color[:,:,2]-128)), 0, 255)
+        rgb[:,:,1]  = np.clip((1.164*(color[:,:,0]-16) - 0.813*(color[:,:,2]-128) -0.391*(color[:,:,1]-128)), 0, 255)
+        rgb[:,:,2] = np.clip((1.164*(color[:,:,0]-16) + 2.018*(color[:,:,1]-128)), 0, 255)
         return rgb
 
     def rgb_yub_rgb(self):
         color = self.color
-        print(color)
+        
         result1 = self.rgb_to_yuv()
-        print("rgb to yuv: ", result1)
-        color = result1
-        print("color de la segona vegada ", color)
-        result2 = self.yuv_to_rgb()
-        print("yub to rgb ", result2)
+
+
+        result2 = self.yuv_to_rgb(result1)
+
         return result2
 
-color = np.array([[[0, 255, 255]]])
+
+path = Path("data/image1.jpg")
+image = Image.open(path)
+# image.show()
+
+image = image.convert("RGB")
+color = np.array(image)
+
 
 translator = ColorTranslator(color)
-translator.rgb_yub_rgb()
+
+result = translator.rgb_yub_rgb()
+
+result = result.astype(np.uint8)
+image_result = Image.fromarray(result)
+
+image_result.show()
+
+difference = np.abs(color.astype(float) - result)
+
+print("Diferencia máxima:", np.max(difference))
+print("Diferencia media:", np.mean(difference))
+
+# ficar les altres!
