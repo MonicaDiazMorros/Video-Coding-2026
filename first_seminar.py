@@ -2,6 +2,8 @@ import numpy as np
 from PIL import Image
 from pathlib import Path
 
+
+#Task 2
 class ColorTranslator:
     def __init__(self, color):
         self.color = np.array(color, dtype = float)
@@ -25,12 +27,8 @@ class ColorTranslator:
 
     def rgb_yuv_rgb(self):
         color = self.color
-        
         result1 = self.rgb_to_yuv()
-
-
         result2 = self.yuv_to_rgb(result1)
-
         return result2
 
 
@@ -58,6 +56,7 @@ image_result3 = Image.fromarray(result3)
 
 save_image1 = Path("data/image1_rgb_to_yuv.jpg")
 image_result1.save(save_image1)
+<<<<<<< HEAD
 
 save_image2 = Path("data/image1_yuv_to_rgb.jpg")
 image_result2.save(save_image2)
@@ -65,5 +64,13 @@ image_result2.save(save_image2)
 save_image3 = Path("data/image1_rgb_yuv_rgb.jpg")
 image_result3.save(save_image3)
 
+=======
 
-# ficar les altres!
+save_image2 = Path("data/image1_yuv_to_rgb.jpg")
+image_result2.save(save_image2)
+>>>>>>> 883f508d5a4089890519d5f3d178d23e77cb831a
+
+save_image3 = Path("data/image1_rgb_yuv_rgb.jpg")
+image_result3.save(save_image3)
+
+#Task 3
