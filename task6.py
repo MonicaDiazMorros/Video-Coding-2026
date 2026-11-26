@@ -2,6 +2,7 @@ from scipy.fft import dctn, idctn
 import numpy as np
 from PIL import Image
 from pathlib import Path
+import cv2
 
 # https://docs.scipy.org/doc/scipy/reference/generated/scipy.fft.dctn.html 
 class DCT():
@@ -46,6 +47,34 @@ class DCT():
     def dequantize(self, block):
         result = block*self.Q
         return result
+
+    def run_length_encode(self, data):
+        if len(data) == 0:  #comprova la mida de la llista, si és buida retorna una llista buida
+            return []
+
+        encoded = [] #declara la llista
+        actual = data[0] #agafa el primer element de la llista
+        count = 1
+
+        for num in data[1:]:
+            if num == actual:  #si el valor actual és igual al següent suma un al count
+                count += 1
+            else:
+                encoded.append((actual, count)) #si no és igual, afegeix a la llista encoded amb el valor actual i el count que porta el num
+                actual = num #comença un nou count amb un nou num
+                count = 1
+
+        encoded.append((actual, count)) #afegim l'últim valor i el seu count a la llista encoded
+
+        return encoded
+    
+    def run_length_decode(self, encoded):
+        decoded = []  #declara la llista decoded
+
+        for value, count in encoded:  #recorre la llista encoded
+            decoded.extend([value] * count)  #afegim a la llista el num les vegades que fica al count
+        return decoded
+        
     
     def compression(self, path):
         image = Image.open(path).convert("L") #open the image in grayscale
@@ -78,8 +107,14 @@ class DCT():
                 #apply zig zag
                 zigzag =zig_zag_matrix(quantized_block)
 
+                # apply RLE
+                encoded_block = self.run_length_encode(zigzag)
+
+                # apply inverse RLE
+                decoded_block = self.run_length_decode(encoded_block)
+
                 # apply the inverse zig zag
-                inverse_zigzag = np.array(zig_zag_inverse(zigzag))
+                inverse_zigzag = np.array(zig_zag_inverse(decoded_block))
 
                 # dequantize
                 dequantized_block = self.dequantize(inverse_zigzag)
@@ -276,15 +311,26 @@ def zig_zag_inverse(lista_zigzag, n=8, m=8):
 
     return mat
 
+# https://dsp.stackexchange.com/questions/38065/peak-signal-to-noise-ratio-psnr-in-python-for-an-image
+def PSNR(img):
+    original = cv2.imread("data/Task5/image2.jpg")
+    encoded = cv2.imread(img)
+    psnr = cv2.PSNR(original, encoded)
+    return psnr
+
 def main():
     path = Path("data/Task5/image2.jpg")
     print("Which quality factor you want to apply?")
     opt = input("\nChoose one number between 1-100: ")
     dct = DCT(int(opt))
     result = dct.compression(path)
-    output_path = path.with_name(path.stem+f"_dct_qf{opt}.jpg")
+    output_path = path.with_name(path.stem+f"_act8_dct_qf{opt}.jpg")
     result.save(output_path)
     print("Resulting image saved at: ", output_path)
+
+    print("PSNR between original image and compressed: ", PSNR(output_path))
+
+
 
     
 
