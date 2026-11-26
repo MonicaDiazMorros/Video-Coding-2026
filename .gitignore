@@ -63,5 +63,7 @@ venv/
 **/venv/
 **/.venv/
 
+.gitignore.backup/
+
 # ignore ai artifacts generated and placed in this folder
 ai-artifacts/*
