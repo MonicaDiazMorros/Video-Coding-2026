@@ -1,29 +1,10 @@
 import numpy as np
 from PIL import Image
 from pathlib import Path
-import cv2
-import jpeglib
+
 
 # https://www.geeksforgeeks.org/dsa/print-matrix-in-zig-zag-fashion/ 
 # Utility function to print matrix in zig-zag form
-
-# Llegir la imatge JPG
-jpeg = jpeglib.read_dct("data/image1_rgb_to_yuv.jpg")
-
-# Obtenir els coeficients DCT
-Y = jpeg.Y
-Cb = jpeg.Cb
-Cr = jpeg.Cr
-
-print("Y shape:", Y.shape)
-print("Cb shape:", Cb.shape)
-print("Cr shape:", Cr.shape)
-
-# Obtenir el primer bloc 8x8 de luminància
-block = Y[0, 0]
-
-print(block)
-
 
 def zig_zag_matrix(mat):
     n = len(mat)
@@ -116,33 +97,109 @@ def zig_zag_matrix(mat):
             row_inc = False
     return result
 
-def zig_zag_inverse(mat):
-    result = zig_zag_matrix(mat)
-    return result[::-1]
 
-def apply_zigzag_channel(channel):
-    result = []
+def zig_zag_inverse(lista_zigzag, n=8, m=8):
+    mat = [[0] * m for _ in range(n)]
+    index = 0
 
-    rows, cols = channel.shape[:2]
+    row = 0
+    col = 0
+    row_inc = False
 
-    for i in range(rows):
-        for j in range(cols):
-            block = channel[i, j]
-            zigzag = zig_zag_matrix(block)
-            result.append(zigzag)
+    mn = min(m, n)
 
-    return result
+    # First half
+    for length in range(1, mn + 1):
+        for i in range(length):
+            mat[row][col] = lista_zigzag[index]
+            index += 1
 
-zigzag_Y = apply_zigzag_channel(Y)
-zigzag_Cb = apply_zigzag_channel(Cb)
-zigzag_Cr = apply_zigzag_channel(Cr)
+            if i + 1 == length:
+                break
 
-print("Nombre de blocs Y:", len(zigzag_Y))
-print("Nombre de blocs Cb:", len(zigzag_Cb))
-print("Nombre de blocs Cr:", len(zigzag_Cr))
+            if row_inc:
+                row += 1
+                col -= 1
+            else:
+                row -= 1
+                col += 1
 
-print("Primer bloc Y en zig-zag:", zigzag_Y[0])
+        if length == mn:
+            break
 
+        if row_inc:
+            row += 1
+            row_inc = False
+        else:
+            col += 1
+            row_inc = True
+
+    # Adjust row and col for the second half
+    if row == 0:
+        if col == m - 1:
+            row += 1
+        else:
+            col += 1
+        row_inc = True
+    else:
+        if row == n - 1:
+            col += 1
+        else:
+            row += 1
+        row_inc = False
+
+    # Second half
+    MAX = max(m, n) - 1
+
+    for diag in range(MAX, 0, -1):
+        length = mn if diag > mn else diag
+
+        for i in range(length):
+            mat[row][col] = lista_zigzag[index]
+            index += 1
+
+            if i + 1 == length:
+                break
+
+            if row_inc:
+                row += 1
+                col -= 1
+            else:
+                col += 1
+                row -= 1
+
+        if row == 0 or col == m - 1:
+            if col == m - 1:
+                row += 1
+            else:
+                col += 1
+            row_inc = True
+
+        elif col == 0 or row == n - 1:
+            if row == n - 1:
+                col += 1
+            else:
+                row += 1
+            row_inc = False
+
+    return mat
+
+mat = np.arange(64).reshape(8, 8)
+
+zigzag = zig_zag_matrix(mat)
+reconstructed = zig_zag_inverse(zigzag, 8, 8)
+
+print("Original:")
+print(mat)
+
+print("\nZig-zag:")
+print(zigzag)
+
+print("\nReconstructed:")
+print(np.array(reconstructed))
+
+print("\nAre they equal?")
+print(np.array_equal(mat, reconstructed))
 
 # # Driver code
 # if __name__ == '__main__':
