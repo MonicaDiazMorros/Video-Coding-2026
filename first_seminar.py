@@ -33,12 +33,16 @@ class ColorTranslator:
         result2 = self.yuv_to_rgb(result1)
         return result2
 
+    # Task 4
     def resize(self, path, factor, opt):
+        # get image sizes
         image = Image.open(path)
         width, height = image.size
+        # calculate the new image sizes
         new_width = int(width/factor)
         new_height = int(height/factor)
 
+        # correspondences from the different options
         if(opt == "1"):
             name = "default"
             command = []
@@ -49,9 +53,10 @@ class ColorTranslator:
         else:
             name = "gauss"
             command = ["-sws_flags", "gauss"]
-        
+
         output_path = path.replace(".jpg", f"_factor{factor}_{name}.jpg")
-        
+
+        # subprocess call (https://docs.python.org/3/library/subprocess.html)
         subprocess.run([
             "ffmpeg",
             "-i", path,

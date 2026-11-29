@@ -22,6 +22,7 @@ class DCT():
             [49, 64, 78, 87, 103, 121, 120, 101],
             [72, 92, 95, 98, 112, 100, 103, 99]
         ])
+        # https://www.uglypear.com/en/blog/jpeg-quality-factor.html 
         if quality < 50:
             s = 5000/quality
         elif quality >= 50:
