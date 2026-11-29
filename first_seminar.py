@@ -1,3 +1,5 @@
+from turtle import color
+
 import numpy as np
 from PIL import Image
 from pathlib import Path
@@ -11,8 +13,8 @@ class ColorTranslator:
             self.color = np.array(color, dtype = float)
 
     def rgb_to_yuv(self):
-        color = self.color
-        yuv = np.array(color)
+        color = self.color  #color in RGB format
+        yuv = np.array(color) #change the type of color to array
         yuv[:,:,0] = 0.257*color[:,:,0] + 0.504*color[:,:,1] + 0.098*color[:,:,2] + 16
         yuv[:,:,1]  = -0.148*color[:,:,0] - 0.291*color[:,:,1] + 0.439*color[:,:,2] + 128
         yuv[:,:,2] = 0.439*color[:,:,0] -0.368*color[:,:,1] -0.071*color[:,:,2] + 128
@@ -20,38 +22,35 @@ class ColorTranslator:
 
 
     def yuv_to_rgb(self, color):
-        rgb = np.array(color)
-        # poder el max no està bé
+        color = np.asarray(color, dtype=float) #color in YUV format
+        rgb = np.array(color) #change the type of color to array
         rgb[:,:,0] = np.clip((1.164*(color[:,:,0]-16) + 1.596*(color[:,:,2]-128)), 0, 255)
         rgb[:,:,1]  = np.clip((1.164*(color[:,:,0]-16) - 0.813*(color[:,:,2]-128) -0.391*(color[:,:,1]-128)), 0, 255)
         rgb[:,:,2] = np.clip((1.164*(color[:,:,0]-16) + 2.018*(color[:,:,1]-128)), 0, 255)
         return rgb
 
     def rgb_yuv_rgb(self):
-        color = self.color
-        result1 = self.rgb_to_yuv()
-        result2 = self.yuv_to_rgb(result1)
+        color = self.color  #color in RGB format
+        result1 = self.rgb_to_yuv()  #convert to YUV
+        result2 = self.yuv_to_rgb(result1) #convert back to RGB
         return result2
 
-    # Task 4
-    def resize(self, path, factor, opt):
-        # get image sizes
+    def resize(self, path, factor, opt): #resize the image using ffmpeg with different scaling algorithms
         image = Image.open(path)
         width, height = image.size
         # calculate the new image sizes
         new_width = int(width/factor)
         new_height = int(height/factor)
 
-        # correspondences from the different options
-        if(opt == "1"):
+        if(opt == "1"): #if 1, use default scaling algorithm (bicubic)
             name = "default"
             command = []
-        elif(opt == "2"):
+        elif(opt == "2"): #if 2, use neighbor scaling algorithm
             name = "neighbor"
             command = ["-sws_flags", "neighbor"]
 
         else:
-            name = "gauss"
+            name = "gauss" #else, use gaussian scaling algorithm
             command = ["-sws_flags", "gauss"]
 
         output_path = path.replace(".jpg", f"_factor{factor}_{name}.jpg")
@@ -65,7 +64,7 @@ class ColorTranslator:
             output_path
         ], check=True)
 
-        return output_path
+        return output_path 
 
     
 def main():
@@ -79,11 +78,11 @@ def main():
         # image.show()
 
         image = image.convert("RGB")
-        color = np.array(image)      #color in RGB format
-
+        color = np.asarray(image)   #color in RGB format
 
         translator = ColorTranslator(color)
 
+        # Exercise 1: RGB to YUV to RGB
         result1 = translator.rgb_to_yuv()
         result1 = result1.astype(np.uint8)
         image_result1 = Image.fromarray(result1)
@@ -96,6 +95,7 @@ def main():
         result3 = result3.astype(np.uint8)
         image_result3 = Image.fromarray(result3)
 
+        #save the resulting images
         save_image1 = Path("data/image1_rgb_to_yuv.jpg")
         image_result1.save(save_image1)
 
@@ -105,13 +105,10 @@ def main():
         save_image3 = Path("data/image1_rgb_yuv_rgb.jpg")
         image_result3.save(save_image3)
 
-
-        save_image3 = Path("data/image1_rgb_yuv_rgb.jpg")
-        image_result3.save(save_image3)
-
         print("Exercise 1 completed!")
     
     elif option == "2": 
+        # Exercise 2: Resize images
         path = "data/Task5/image2.jpg"
         translator = ColorTranslator()
         print("Which scaler algorithm you want to apply?")
