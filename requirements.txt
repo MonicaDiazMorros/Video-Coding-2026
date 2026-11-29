@@ -1,0 +1,7 @@
+numpy
+Pillow
+scipy
+opencv-python
+PyWavelets
+matplotlib
+SSIM-PIL
