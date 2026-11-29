@@ -1,69 +1,73 @@
+```gitignore
+# System files
 .DS_Store
-.huskyrc.json
-out
-log.log
-**/node_modules
-*.pyc
-*.vsix
-envVars.txt
-*/.vscode/.ropeproject/*
-*/testFiles//.cache/*
-*.noseids
-.nyc_output
-.vscode-test
-_pycache_
-npm-debug.log
-*/.mypy_cache/*
-!yarn.lock
-coverage/
-cucumber-report.json
-*/.vscode-test/*
-*/.vscode test/*
-*/.vscode-smoke/*
-*/.venv/
-port.txt
-precommit.hook
-python_files/lib/**
-debug_coverage*/**
-languageServer/**
-languageServer./*
-bin/**
-obj/**
-.pytest_cache
-tmp/**
-.python-version
-.vs/
-test-results*.xml
-xunit-test-results.xml
-build/ci/performance/performance-results.json
-!build/
-debug*.log
-debugpy*.log
-pydevd*.log
-nodeLanguageServer/**
-nodeLanguageServer./*
-dist/**
-# translation files
-*.xlf
-package.nls.*.json
-l10n/
-python-env-tools/**
-# coverage files produced as test output
-python_files/tests//.data/.coverage
-python_files/tests//.data//.coverage*
-src/testTestingRootWkspc/coverageWorkspace/.coverage
 
-# ignore data and virtual environments
-data/
-**/data/
+# Editor and IDE
+.vscode/
+.vs/
+.huskyrc.json
+.vscode-test/
+.vscode-smoke/
+*.vsix
+*/.vscode/.ropeproject/*
+
+# Node.js
+**/node_modules/
+npm-debug.log
+.nyc_output/
+coverage/
+dist/
 
 # Python virtual environments
 venv/
 .venv/
+env/
 **/venv/
 **/.venv/
+**/env/
 
-.gitignore.backup/
+# Python cache and test files
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+**/.mypy_cache/
+*.noseids
+.python-version
 
-# ignore ai artifacts generated and placed in this folder
+# Build files
+out/
+build/
+bin/
+obj/
+tmp/
+
+# Logs
+log.log
+debug*.log
+debugpy*.log
+pydevd*.log
+
+# Project-specific files
+envVars.txt
+port.txt
+precommit.hook
+*.log
+*.xml
+
+# Test results
+test-results*.xml
+xunit-test-results.xml
+cucumber-report.json
+coverage/
+.vscode-test/
+
+# Data and generated files
+data/
+**/data/
 ai-artifacts/*
+*.backup
+
+# Other
+!yarn.lock
+```
