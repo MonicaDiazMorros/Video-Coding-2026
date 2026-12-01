@@ -1,0 +1,41 @@
+services:
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - shared_data:/data
+
+    environment:
+      FFMPEG_URL: http://ffmpeg:8001
+      DATA_DIR: /data
+
+    depends_on:
+      ffmpeg:
+        condition: service_healthy
+
+  ffmpeg:
+    build:
+      context: .
+      dockerfile: Dockerfile.ffmpeg
+
+    volumes:
+      - shared_data:/data
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  shared_data:

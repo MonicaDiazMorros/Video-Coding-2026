@@ -1,2 +1,12 @@
 fastapi
 uvicorn
+numpy
+python-multipart
+Pillow
+scipy
+opencv-python-headless
+PyWavelets
+matplotlib
+SSIM-PIL
+pytest
+requests
