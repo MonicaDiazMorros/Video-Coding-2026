@@ -23,6 +23,9 @@ import requests
 from fastapi import HTTPException
 from services.ffmpeg_client import resize_remote, chroma_remote
 
+# exercise 6
+from services.battle import battle as run_battle
+
 DATA_DIR = Path(os.getenv("DATA_DIR", "/data"))
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -223,4 +226,40 @@ async def jpeg_encode(
             "psnr": psnr
         }
 
-# ex 5
+# Battle (ex 6): JPEG vs JPEG2000 at the same file size
+# our DCT/DWT loop over every 8x8 block in Python, so keep images small
+MAX_BATTLE_PIXELS = 1_048_576  # 1024 x 1024
+
+
+@app.post("/battle")
+def battle(
+    file: UploadFile = File(...),
+    target_size: int = Form(..., gt=0, description="Target file size in bytes")
+):
+
+    content = file.file.read()
+
+    try:
+        image = Image.open(io.BytesIO(content))
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded file is not a valid image"
+        )
+
+    # check the size from the header, before decoding the pixels
+    if image.width * image.height > MAX_BATTLE_PIXELS:
+        raise HTTPException(
+            status_code=413,
+            detail="Image too large (max 1024x1024 pixels)"
+        )
+
+    try:
+        image.load()
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded file is not a valid image"
+        )
+
+    return run_battle(image, target_size)

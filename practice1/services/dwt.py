@@ -11,6 +11,7 @@ from .rle import run_length_encode, run_length_decode
 # https://pywavelets.readthedocs.io/en/latest/
 class DWT():
     def __init__(self, quality):
+            self.rle_pairs = 0
             if(quality <1 or quality > 100):
                 raise ValueError("Quality must be in the range [1, 100]")
     
@@ -61,6 +62,7 @@ class DWT():
         )
         new = np.zeros_like(pixels)
         steps = self.get_step()
+        rle_symbols = 0
 
         # apply conversion to each 8x8 block of the image
         for y in range(0, pixels.shape[0], 8):
@@ -87,6 +89,7 @@ class DWT():
 
                     # apply RLE
                     encoded_block = self.run_length_encode(zigzag)
+                    rle_symbols += len(encoded_block)
 
                     # apply inverse RLE
                     decoded_block = self.run_length_decode(encoded_block)
@@ -118,6 +121,7 @@ class DWT():
         # limit pixel values to [0, 255]
         new = np.clip(new, 0, 255)
         new = new.astype(np.uint8)
+        self.rle_pairs = rle_symbols
 
         return Image.fromarray(new)
 
