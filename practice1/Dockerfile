@@ -13,4 +13,7 @@ COPY . .
 
 EXPOSE 8000
 
+RUN useradd -m appuser && mkdir -p /data && chown -R appuser:appuser /app /data
+USER appuser
+
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

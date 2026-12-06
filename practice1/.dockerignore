@@ -1,8 +1,10 @@
 .git
+.gitignore
 .venv
+venv
 __pycache__
-*.py[cod]
+*.pyc
 .pytest_cache
-htmlcov
 .coverage
-.env
+htmlcov
+*.md

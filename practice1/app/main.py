@@ -1,35 +1,27 @@
-from fastapi import UploadFile, File, Form
+from fastapi import UploadFile, File, Form, FastAPI, HTTPException
 from fastapi.responses import Response
-#from services.resize import resize per ex 4 si
-
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from PIL import Image
-import io
-
-from fastapi import FastAPI
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
-from services.color import ColorTranslator
-
 from typing import Literal
-#from services.chroma import chroma_subsampling -> per ex 4 si
-
-from services.jpeg import DCT, calculate_psnr
-
-# import ex 5
+import io
 import os
 import requests
 
-from fastapi import HTTPException
+from services.color import ColorTranslator
+from services.jpeg import DCT, calculate_psnr
 from services.ffmpeg_client import resize_remote, chroma_remote
-
-# exercise 6
 from services.battle import battle as run_battle
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "/data"))
-
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
+# Security limits
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024       # 10 MB max upload size
+MAX_IMAGE_PIXELS = 2048 * 2048            # Max pixel count for resize/chroma/jpeg
+MAX_BATTLE_PIXELS = 1_048_576             # 1024 x 1024 for Python DCT/DWT loops
+Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS # Pillow decompression bomb guard
 
 app = FastAPI(title="JPEG as a Service")
 
@@ -45,178 +37,134 @@ class RGBInput(BaseModel):
     b: int = Field(ge=0, le=255)
 
 
-# Color 
+def read_upload_limited(upload_file: UploadFile, max_bytes: int = MAX_UPLOAD_BYTES) -> bytes:
+    """Read uploaded file in chunks and reject if it exceeds max_bytes."""
+    chunks = []
+    total = 0
+    while True:
+        chunk = upload_file.file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File too large (max {max_bytes // (1024 * 1024)} MB)"
+            )
+        chunks.append(chunk)
+    if total == 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    return b"".join(chunks)
+
+
+def open_validated_image(content: bytes, max_pixels: int = MAX_IMAGE_PIXELS) -> Image.Image:
+    """Safely open, check dimensions, and decode an image."""
+    try:
+        image = Image.open(io.BytesIO(content))
+    except (UnidentifiedImageError, Image.DecompressionBombError, Exception):
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded file is not a valid image"
+        )
+
+    if image.width * image.height > max_pixels:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Image dimensions exceed maximum allowed pixels ({max_pixels})"
+        )
+
+    try:
+        image.load()
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded image is corrupted"
+        )
+
+    return image
+
+
+def save_uploaded_image(content: bytes, path: Path) -> None:
+    with open_validated_image(content) as image:
+        image.convert("RGB").save(path, format="JPEG")
+
+
+# Color
 @app.post("/color/rgb-to-yuv")
 def rgb_to_yuv(color: RGBInput):
-
     rgb = [color.r, color.g, color.b]
-
     translator = ColorTranslator(rgb)
-
     yuv = translator.rgb_to_yuv()
-
     return {
         "y": float(yuv[0]),
         "u": float(yuv[1]),
         "v": float(yuv[2])
     }
 
-def save_uploaded_image(content, path):
 
-    with Image.open(io.BytesIO(content)) as image:
-        image.convert("RGB").save(path, format="JPEG")
-
-# Resize
-# @app.post("/image/resize")
-# async def image_resize(
-#     file: UploadFile = File(...),
-#     factor: int = Form(2, ge=1),
-#     opt: str = Form("1")
-# ):
-
-#     with TemporaryDirectory() as temp_dir:
-
-#         input_path = Path(temp_dir) / "input.jpg"
-
-#         content = await file.read()
-
-#         save_uploaded_image(content, input_path)
-
-#         output_path = resize(
-#             str(input_path), factor, opt
-#         )
-
-#         image_data = Path(output_path).read_bytes()
-
-#         return Response(
-#             content=image_data,
-#             media_type="image/jpeg"
-#         )
-
-# resize ex 5
+# Resize (ex 5)
 @app.post("/image/resize")
 def image_resize(
     file: UploadFile = File(...),
-    factor: int = Form(2, ge=1),
+    factor: int = Form(2, ge=1, le=16),
     opt: Literal["1", "2", "3"] = Form("1")
 ):
+    content = read_upload_limited(file)
 
     with TemporaryDirectory(dir=DATA_DIR) as temp_dir:
-
         input_path = Path(temp_dir) / "input.jpg"
-
-        content = file.file.read()
-
         save_uploaded_image(content, input_path)
 
         try:
-            output_path = resize_remote(
-                str(input_path),
-                factor,
-                opt
-            )
-
+            output_path = resize_remote(str(input_path), factor, opt)
+        except requests.Timeout:
+            raise HTTPException(status_code=504, detail="FFmpeg service timed out")
         except requests.RequestException:
-            raise HTTPException(
-                status_code=502,
-                detail="FFmpeg service unavailable or failed"
-            )
+            raise HTTPException(status_code=502, detail="FFmpeg service unavailable or failed")
 
         image_data = Path(output_path).read_bytes()
-
-        return Response(
-            content=image_data,
-            media_type="image/jpeg"
-        )
+        return Response(content=image_data, media_type="image/jpeg")
 
 
-
-
-# Chroma -> 4
-# @app.post("/image/chroma")
-# async def image_chroma(
-#     file: UploadFile = File(...),
-#     mode: Literal["4:4:4", "4:2:2", "4:2:0"] = Form("4:2:0")
-# ):
-
-#     with TemporaryDirectory() as temp_dir:
-
-#         input_path = Path(temp_dir) / "input.jpg"
-
-#         content = await file.read()
-
-#         save_uploaded_image(content, input_path)
-
-#         output_path = chroma_subsampling(
-#             str(input_path), mode
-#         )
-
-#         image_data = Path(output_path).read_bytes()
-
-#         return Response(
-#             content=image_data,
-#             media_type="image/jpeg"
-#         )
-
-#Chroma 5
+# Chroma (ex 5)
 @app.post("/image/chroma")
 def image_chroma(
     file: UploadFile = File(...),
-    mode: Literal[
-        "4:4:4", "4:2:2", "4:2:0"
-    ] = Form("4:2:0")
+    mode: Literal["4:4:4", "4:2:2", "4:2:0"] = Form("4:2:0")
 ):
+    content = read_upload_limited(file)
 
     with TemporaryDirectory(dir=DATA_DIR) as temp_dir:
-
         input_path = Path(temp_dir) / "input.jpg"
-
-        content = file.file.read()
-
         save_uploaded_image(content, input_path)
 
         try:
-            output_path = chroma_remote(
-                str(input_path),
-                mode
-            )
-
+            output_path = chroma_remote(str(input_path), mode)
+        except requests.Timeout:
+            raise HTTPException(status_code=504, detail="FFmpeg service timed out")
         except requests.RequestException:
-            raise HTTPException(
-                status_code=502,
-                detail="FFmpeg service unavailable or failed"
-            )
+            raise HTTPException(status_code=502, detail="FFmpeg service unavailable or failed")
 
         image_data = Path(output_path).read_bytes()
-
-        return Response(
-            content=image_data,
-            media_type="image/jpeg"
-        )
+        return Response(content=image_data, media_type="image/jpeg")
 
 
-
-# dct
+# DCT
 @app.post("/jpeg/encode")
-async def jpeg_encode(
+def jpeg_encode(
     file: UploadFile = File(...),
     quality: int = Form(50, ge=1, le=100)
 ):
+    content = read_upload_limited(file)
 
     with TemporaryDirectory() as temp_dir:
-
         input_path = Path(temp_dir) / "input.png"
-
-        content = await file.read()
-
-        with Image.open(io.BytesIO(content)) as image:
+        with open_validated_image(content) as image:
             original = image.convert("L")
             original.save(input_path)
 
         codec = DCT(quality)
-
         reconstructed = codec.compression(str(input_path))
-
         psnr = calculate_psnr(original, reconstructed)
 
         return {
@@ -226,40 +174,13 @@ async def jpeg_encode(
             "psnr": psnr
         }
 
-# Battle (ex 6): JPEG vs JPEG2000 at the same file size
-# our DCT/DWT loop over every 8x8 block in Python, so keep images small
-MAX_BATTLE_PIXELS = 1_048_576  # 1024 x 1024
 
-
+# Battle (ex 6)
 @app.post("/battle")
 def battle(
     file: UploadFile = File(...),
     target_size: int = Form(..., gt=0, description="Target file size in bytes")
 ):
-
-    content = file.file.read()
-
-    try:
-        image = Image.open(io.BytesIO(content))
-    except Exception:
-        raise HTTPException(
-            status_code=400,
-            detail="The uploaded file is not a valid image"
-        )
-
-    # check the size from the header, before decoding the pixels
-    if image.width * image.height > MAX_BATTLE_PIXELS:
-        raise HTTPException(
-            status_code=413,
-            detail="Image too large (max 1024x1024 pixels)"
-        )
-
-    try:
-        image.load()
-    except Exception:
-        raise HTTPException(
-            status_code=400,
-            detail="The uploaded file is not a valid image"
-        )
-
+    content = read_upload_limited(file)
+    image = open_validated_image(content, max_pixels=MAX_BATTLE_PIXELS)
     return run_battle(image, target_size)

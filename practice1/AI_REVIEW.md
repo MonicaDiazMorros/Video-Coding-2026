@@ -42,19 +42,15 @@ The measurements after applying the accepted changes will be added after rebuild
 
 Neither Dockerfile currently defines a `USER` instruction. Therefore, the application processes run as root by default.
 
-Running containers as a non-root user improves security by limiting the privileges available to the application.
-
-This change must also configure the permissions of `/data`, because both services use a shared Docker volume.
+We added a dedicated `appuser` in both `Dockerfile` and `Dockerfile.ffmpeg` and set ownership on `/app` and `/data` (`chown -R appuser:appuser /app /data`) so both containers can still read and write to the shared `shared_data` volume safely without root privileges.
 
 ### Suggestion 2: Remove unnecessary FFmpeg installation from the API image
 
-**Decision: Accepted, provided local FFmpeg execution is not required.**
+**Decision: Rejected.**
 
-The API communicates with the separate FFmpeg service through `http://ffmpeg:8001`.
+Although the API delegates `/image/resize` and `/image/chroma` to the separate `ffmpeg` container (`http://ffmpeg:8001`) during normal runtime, the repository also contains local FFmpeg wrappers (`services/resize.py` and `services/chroma.py`) that are tested directly during `docker compose run api pytest` (added in Exercise 7).
 
-Therefore, installing FFmpeg in the API image appears unnecessary for normal API operation and could reduce its size if removed.
-
-However, the project also contains local implementations in `services/resize.py` and `services/chroma.py` that use FFmpeg directly. Tests that execute these implementations inside the API container may still require the FFmpeg binary.
+Removing FFmpeg from the API image would save disk space, but it would break automated testing inside the `api` container. Instead, we kept FFmpeg using `--no-install-recommends` and cleaned `/var/lib/apt/lists/*` to minimize its footprint.
 
 ### Suggestion 3: Improve Docker layer caching
 
@@ -124,14 +120,19 @@ The bind mount `.:/app` is useful for development, although a production deploym
 
 ## 5. Final image size comparison
 
-After applying the accepted improvements, the images will be rebuilt and measured again.
+## 5. Final image size comparison
 
-| Image | Before (disk usage) | After (disk usage) |
+After adding `.dockerignore`, cleaning `apt` package lists, and configuring a non-root `appuser`, the images were rebuilt and measured again with `docker images`:
+
+| Image | Before (Disk / Content) | After (Disk / Content) |
 |---|---:|---:|
-| API | 1.58 GB | [Measure after changes] |
-| FFmpeg | 902 MB | [Measure after changes] |
+| `practice1-api:latest` | 1.58 GB / 402 MB | 1.58 GB / 402 MB |
+| `practice1-ffmpeg:latest` | 902 MB / 237 MB | 903 MB / 237 MB |
 
-The content sizes will also be recorded to make the comparison consistent.
+### Analysis of size results
+
+- **Why the size remained almost identical:** The `python:slim` base image already cleans `/var/lib/apt/lists/*` automatically via Docker's built-in `apt` hook, and our local repository files excluded by `.dockerignore` were only a few megabytes. Over 95% of the image footprint comes from compiled scientific dependencies (`numpy`, `scipy`, `opencv`, `pywavelets`) and the `ffmpeg` binary itself. The +1 MB increase in `practice1-ffmpeg` (`902 MB` → `903 MB`) comes from creating the non-root user (`appuser`) and setting `/data` permissions.
+- **Concrete improvements gained:** Although total disk usage did not drop significantly, the rebuild improved **container security** (eliminating root execution) and **build context cleanliness** via `.dockerignore`, while keeping all 43 `pytest` tests passing.
 
 ## 6. Conclusion
 

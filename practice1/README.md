@@ -217,18 +217,40 @@ Parameters:
 Request:
 
 ```bash
-curl -X POST http://localhost:8000/color/rgb-to-yuv \
-  -H "Content-Type: application/json" \
-  -d '{"r":255,"g":0,"b":0}'
+curl -X POST http://localhost:8000/battle \
+  -F "file=@sample.jpg" \
+  -F "target_size=150000"
 ```
 
 Response format:
 
 ```json
 {
-  "y": 0.0,
-  "u": 0.0,
-  "v": 0.0
+  "target_bytes": 150000,
+  "effective_target_bytes": 150000,
+  "target_adjusted": false,
+  "comparable": true,
+  "size_model": "3 bytes per RLE pair",
+  "jpeg": {
+    "bytes": 148200,
+    "rle_pairs": 49400,
+    "psnr": 34.12,
+    "ssim": 0.932,
+    "setting": { "quality": 62 },
+    "reached_target": true
+  },
+  "jpeg2000": {
+    "bytes": 149100,
+    "rle_pairs": 49700,
+    "psnr": 31.85,
+    "ssim": 0.895,
+    "setting": { "quality": 54 },
+    "reached_target": true
+  },
+  "winner": {
+    "psnr": "jpeg",
+    "ssim": "jpeg"
+  }
 }
 ```
 
@@ -358,3 +380,12 @@ Request:
 
 ```bash
 curl
+```
+
+## 7. Running Automated Tests
+To run the full `pytest` suite and check code coverage inside the Docker container:
+
+```bash
+docker compose run api pytest
+```
+
