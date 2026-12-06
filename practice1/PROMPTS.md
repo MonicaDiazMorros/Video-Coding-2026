@@ -381,3 +381,59 @@ The failing case of problem 6 was reproduced before the fix (`comparable: false`
 
 
 
+## Exercise 7 — API endpoint tests
+
+### Prompt used
+
+Inspect the FastAPI application in `app/main.py`
+and generate pytest tests using FastAPI TestClient
+for every public endpoint implemented there:
+
+- GET /health
+- POST /color/rgb-to-yuv
+- POST /image/resize
+- POST /image/chroma
+- POST /jpeg/encode
+- POST /battle
+
+Use the real request fields, response formats,
+validation rules and error handling from the
+source code.
+
+For endpoints that call the separate FFmpeg
+service, mock the remote-call functions in
+endpoint tests so the API tests are deterministic
+and do not require a running FFmpeg container.
+
+Use small in-memory image fixtures.
+
+Do not invent routes such as /items or /.
+
+Include positive and negative cases, and configure
+the tests to run with pytest inside the existing
+Docker Compose api service with pytest-cov
+coverage of at least 70%.
+
+### Corrections made after reviewing the generated tests
+
+- Replaced placeholder / and /items tests:
+  those routes are not implemented by this JPEG API.
+- Fixed the TestClient fixture to pass the FastAPI
+  object (app.main.app), not the imported module.
+- Mocked resize_remote and chroma_remote in API
+  tests to avoid requiring the FFmpeg service
+  for these endpoint tests.
+- Mocked the battle service in the /battle
+  endpoint test to check its HTTP response.
+- Added validation and error tests for RGB bounds,
+  resize parameters, chroma mode, JPEG quality,
+  invalid battle images, oversized battle images
+  and non-positive target sizes.
+
+### Verification status
+
+The new test files were syntax-checked.
+
+A complete test run has not yet been verified.
+Run `docker compose run api pytest` and record
+the actual test results and coverage percentage.
