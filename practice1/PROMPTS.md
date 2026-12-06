@@ -22,7 +22,7 @@ the Dockerfile and the requirements.txt file.
   to fastapi and rebuilt the Docker image.
 
 ### Verification
-- [Actual result of GET /health]
+- [Actual result of GET /health]: ![alt text](image.png)
 - [Actual result of /docs]
 
 ## Exercise 2 – FFmpeg in its own container
