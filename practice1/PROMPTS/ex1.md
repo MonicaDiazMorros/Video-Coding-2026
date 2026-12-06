@@ -18,11 +18,8 @@ The AI helped us structure the `practice1` project and create the FastAPI applic
 - **Module import error:** The container failed to start due to a typo importing `fastai` instead of `fastapi`. We corrected the import in the Python file, rebuilt the Docker image, and successfully ran the container.
 
 ### Verification
-- **Result of `GET /health`:** Visiting `http://localhost:<PORT>/health` returned HTTP `200 OK` with the JSON response `{"status": "ok"}`. *(Optional: insert your `localhost/health` screenshot here)*
-- **Result of `/docs`:** Accessing `http://localhost:<PORT>/docs` loaded the interactive Swagger UI served directly from the running Docker container, confirming the `GET /health` endpoint works properly.
+- **Result of `GET /health`:** Visiting `http://localhost:8000/health` returned HTTP `200 OK` with the JSON response `{"status": "ok"}`. ![**`GET /health`**](images/image.png)
+- **Result of `/docs`:** Accessing `http://localhost:8000/docs` loaded the interactive Swagger UI served directly from the running Docker container, confirming the `GET /health` endpoint works properly. ![**`/docs`**](images/image-1.png)
 
-**[INSERT YOUR `localhost/docs` (`health_get`) SCREENSHOT HERE]**
 
-![**`GET /health`**](image.png)
 
-![**`/docs`**](image-1.png)
