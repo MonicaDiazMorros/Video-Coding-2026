@@ -34,7 +34,7 @@ The application is divided into an API layer, processing services and an externa
 
 ```mermaid
 flowchart TD
-    U["User / curl client"] --> API["FastAPI application"]
+    U["User / curl / Swagger UI"] --> API["FastAPI Container (api :8000)"]
 
     API --> H["GET /health"]
     API --> C["POST /color/rgb-to-yuv"]
@@ -43,22 +43,26 @@ flowchart TD
     API --> J["POST /jpeg/encode"]
     API --> B["POST /battle"]
 
-    C --> CT["ColorTranslator"]
+    C --> CT["services/color.py"]
 
-    R --> FC["ffmpeg_client.py"]
+    R --> FC["services/ffmpeg_client.py"]
     CH --> FC
-    FC --> FF["FFmpeg service"]
+    API <--> VOL[("Shared Volume /data")]
+    FC -- "HTTP (:8001)" --> FF["FFmpeg Container (ffmpeg_service/main.py)"]
+    FF <--> VOL
+    FF --> RES["services/resize.py + chroma.py"]
+    RES --> BIN["FFmpeg CLI"]
 
-    J --> DCT["DCT - jpeg.py"]
-    DCT --> Z["zigzag.py"]
-    DCT --> RLE["rle.py"]
+    J --> DCT["services/jpeg.py (DCT)"]
+    DCT --> Z["services/zigzag.py"]
+    DCT --> RLE["services/rle.py"]
 
-    B --> BT["battle.py"]
+    B --> BT["services/battle.py"]
     BT --> DCT
-    BT --> DWT["DWT - dwt.py"]
+    BT --> DWT["services/dwt.py (DWT)"]
     DWT --> Z
     DWT --> RLE
-    BT --> Q["PSNR and SSIM"]
+    BT --> Q["PSNR & SSIM"]
 ```
 
 ### Main components
