@@ -11,3 +11,4 @@ SSIM-PIL
 pytest
 requests
 httpx
+pytest-cov
