@@ -1,0 +1,16 @@
+{
+  "duration_seconds": 634.6,
+  "resolution": {
+    "width": 1920,
+    "height": 1080
+  },
+  "frame_rate_fps": 30.0,
+  "codec": "h264",
+  "profile": "High",
+  "level": 41,
+  "bitrate_bps": 2998715,
+  "pixel_format": "yuv420p",
+  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+  "size_bytes": 276134947,
+  "frame_count": 19036
+}
