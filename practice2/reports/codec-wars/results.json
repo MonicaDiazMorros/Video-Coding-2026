@@ -1,0 +1,46 @@
+[
+  {
+    "codec": "VP8",
+    "encoder": "libvpx",
+    "speed_setting": "cpu-used 4",
+    "target_video_kbps": 2000,
+    "encoding_seconds": 47.66025549999904,
+    "file_size_bytes": 5006825,
+    "duration_seconds": 20.0,
+    "actual_file_kbps": 2002.73,
+    "vmaf_mean": 86.447573
+  },
+  {
+    "codec": "VP9",
+    "encoder": "libvpx-vp9",
+    "speed_setting": "cpu-used 4",
+    "target_video_kbps": 2000,
+    "encoding_seconds": 164.13283110002521,
+    "file_size_bytes": 4539810,
+    "duration_seconds": 20.0,
+    "actual_file_kbps": 1815.924,
+    "vmaf_mean": 93.547367
+  },
+  {
+    "codec": "H.265",
+    "encoder": "libx265",
+    "speed_setting": "preset fast",
+    "target_video_kbps": 2000,
+    "encoding_seconds": 61.67882079991978,
+    "file_size_bytes": 5085454,
+    "duration_seconds": 20.0,
+    "actual_file_kbps": 2034.1816000000001,
+    "vmaf_mean": 94.569343
+  },
+  {
+    "codec": "AV1",
+    "encoder": "libaom-av1",
+    "speed_setting": "cpu-used 8",
+    "target_video_kbps": 2000,
+    "encoding_seconds": 118.03902649995871,
+    "file_size_bytes": 4900736,
+    "duration_seconds": 20.0,
+    "actual_file_kbps": 1960.2944,
+    "vmaf_mean": 96.250857
+  }
+]

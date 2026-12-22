@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151b">
+  <title>Frameforge — Video Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #10151b;
+      color: #f4f5f6;
+      --muted: #a0aab3;
+      --panel: #1a222a;
+      --line: #34404a;
+      --lime: #c7f36b;
+      --cyan: #66e1df;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 80% 0%, #1e3b3b 0, transparent 34rem),
+        radial-gradient(ellipse at 0% 35%, #263323 0, transparent 30rem),
+        #10151b;
+    }
+    main { width: min(1080px, 100% - 2rem); margin: 0 auto; padding: 2rem 0 4rem; }
+    .masthead, .topline, .control-row, .progress-heading, .result-heading {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    }
+    .masthead { color: var(--muted); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; }
+    .brand { color: var(--lime); font-weight: 800; letter-spacing: .16em; }
+    .api-link { color: var(--cyan); text-decoration: none; }
+    .hero { max-width: 740px; padding: 4rem 0 2.5rem; }
+    .eyebrow { color: var(--lime); font-size: .78rem; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; }
+    h1 { font-size: clamp(2.8rem, 7vw, 5.8rem); letter-spacing: -.065em; line-height: .98; margin: .85rem 0 1rem; }
+    h1 span { color: var(--cyan); }
+    .hero p { color: var(--muted); font-size: 1.08rem; max-width: 580px; }
+    .layout { display: grid; grid-template-columns: minmax(0, .95fr) minmax(340px, 1.05fr); gap: 1.25rem; align-items: start; }
+    .card { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 24px 60px #0004; padding: clamp(1.2rem, 3vw, 2rem); }
+    h2 { font-size: 1.15rem; margin: 0 0 1.2rem; }
+    label, .field-label { display: block; font-size: .88rem; font-weight: 650; margin-bottom: .5rem; }
+    .drop-zone {
+      min-height: 190px; display: grid; place-content: center; justify-items: center; gap: .4rem;
+      border: 1px dashed #72818c; border-radius: 14px; background: #11181e; padding: 1.25rem;
+      text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .drop-zone:hover, .drop-zone.dragging { border-color: var(--lime); background: #1b2824; }
+    .upload-icon { color: var(--lime); font-size: 2rem; line-height: 1; }
+    .drop-zone strong { font-size: 1rem; }
+    .drop-zone span, .hint, .file-detail { color: var(--muted); font-size: .82rem; }
+    .file-detail { min-height: 1.3em; margin: .55rem 0 0; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.4rem 0 1rem; }
+    select, button { font: inherit; }
+    select { width: 100%; min-height: 45px; color: #f4f5f6; background: #11181e; border: 1px solid #4b5964; border-radius: 10px; padding: .55rem .7rem; }
+    .mode-note { min-height: 2.8em; margin: .35rem 0 1.2rem; color: var(--muted); font-size: .82rem; }
+    .primary {
+      width: 100%; min-height: 52px; border: 0; border-radius: 12px; padding: .75rem 1rem;
+      background: var(--lime); color: #17200d; font-weight: 800; cursor: pointer;
+      transition: transform .15s, filter .15s;
+    }
+    .primary:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .primary:disabled { cursor: wait; opacity: .65; }
+    .progress-card, .result-card { margin-top: 1.25rem; }
+    .progress-card[hidden], .result-card[hidden], [hidden] { display: none !important; }
+    .progress-heading { font-size: .9rem; margin-bottom: .8rem; }
+    .progress-heading span:last-child { color: var(--cyan); font-variant-numeric: tabular-nums; }
+    progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: #303a43; }
+    progress::-webkit-progress-bar { background: #303a43; }
+    progress::-webkit-progress-value { background: linear-gradient(90deg, var(--cyan), var(--lime)); border-radius: 99px; }
+    progress::-moz-progress-bar { background: linear-gradient(90deg, var(--cyan), var(--lime)); border-radius: 99px; }
+    .preview-card { min-height: 420px; }
+    .preview-placeholder { min-height: 290px; display: grid; place-content: center; text-align: center; color: var(--muted); border: 1px solid var(--line); border-radius: 14px; background: #10151b; }
+    .preview-placeholder b { color: var(--cyan); font-size: 2.5rem; }
+    video { display: block; width: 100%; max-height: 58vh; margin-top: 1rem; border-radius: 14px; background: #050708; }
+    iframe { width: 100%; min-height: 510px; border: 1px solid var(--line); border-radius: 14px; background: #10151b; margin-top: 1rem; }
+    .download-link { display: inline-flex; margin-top: 1rem; color: var(--lime); font-weight: 700; text-decoration: none; }
+    .download-link:hover { text-decoration: underline; }
+    .result-heading { margin-bottom: .5rem; }
+    .result-heading h2 { margin: 0; }
+    .badge { color: var(--lime); border: 1px solid #637c3b; border-radius: 99px; padding: .2rem .65rem; font-size: .72rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    footer { margin-top: 1.5rem; color: #7f8a94; font-size: .75rem; text-align: center; }
+    @media (max-width: 760px) {
+      main { width: min(100% - 1.25rem, 560px); padding-top: 1.25rem; }
+      .hero { padding: 3rem 0 1.7rem; }
+      .layout { grid-template-columns: 1fr; }
+      .preview-card { min-height: auto; }
+      .preview-placeholder { min-height: 190px; }
+      iframe { min-height: 450px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <span class="brand">FRAMEFORGE / 01</span>
+      <a class="api-link" href="/docs">API docs ↗</a>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">Video encoding studio</div>
+      <h1>One source.<br><span>Every screen.</span></h1>
+      <p>Convert a clip to your chosen codec or build an adaptive HLS ladder.
+        Watch the result here and switch quality while it plays.</p>
+    </section>
+
+    <div class="layout">
+      <section>
+        <form id="studio-form" class="card">
+          <h2>01 / Choose your source</h2>
+          <label class="drop-zone" id="drop-zone" for="video-file">
+            <input id="video-file" type="file" accept="video/*" hidden required>
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <strong>Drop your video here</strong>
+            <span>or click to browse · up to 512 MB</span>
+          </label>
+          <p id="file-detail" class="file-detail">No file selected</p>
+
+          <div class="controls">
+            <div>
+              <label for="output-mode">Output mode</label>
+              <select id="output-mode">
+                <option value="codec">Single codec</option>
+                <option value="hls">Adaptive HLS ladder</option>
+              </select>
+            </div>
+            <div id="codec-control">
+              <label for="codec">Video codec</label>
+              <select id="codec">
+                <option value="vp8">VP8</option>
+                <option value="vp9">VP9</option>
+                <option value="h265">H.265 / HEVC</option>
+                <option value="av1">AV1</option>
+              </select>
+            </div>
+          </div>
+          <p id="mode-note" class="mode-note">
+            One encoded download. Browser playback depends on codec support.
+          </p>
+          <button id="submit-button" class="primary" type="submit">Encode video</button>
+        </form>
+
+        <section id="progress-card" class="card progress-card" hidden>
+          <div class="progress-heading">
+            <span id="progress-message">Preparing upload…</span>
+            <span id="progress-value"></span>
+          </div>
+          <progress id="upload-progress" max="100" value="0"></progress>
+        </section>
+      </section>
+
+      <section id="result-card" class="card preview-card result-card" hidden>
+        <div class="result-heading">
+          <h2>02 / Your result</h2>
+          <span id="result-badge" class="badge">Ready</span>
+        </div>
+        <div id="preview-placeholder" class="preview-placeholder">
+          <div><b>▶</b><p>Your encoded video will appear here.</p></div>
+        </div>
+        <video id="video-preview" controls playsinline hidden></video>
+        <iframe id="hls-player" title="Adaptive HLS player" hidden></iframe>
+        <a id="download-link" class="download-link" hidden>↓ Download encoded video</a>
+      </section>
+    </div>
+
+    <footer>Frameforge · powered by FFmpeg, FFprobe and HLS</footer>
+  </main>
+
+  <script>
+    const form = document.querySelector("#studio-form");
+    const fileInput = document.querySelector("#video-file");
+    const dropZone = document.querySelector("#drop-zone");
+    const fileDetail = document.querySelector("#file-detail");
+    const outputMode = document.querySelector("#output-mode");
+    const codecControl = document.querySelector("#codec-control");
+    const codecSelect = document.querySelector("#codec");
+    const modeNote = document.querySelector("#mode-note");
+    const submitButton = document.querySelector("#submit-button");
+    const progressCard = document.querySelector("#progress-card");
+    const progress = document.querySelector("#upload-progress");
+    const progressMessage = document.querySelector("#progress-message");
+    const progressValue = document.querySelector("#progress-value");
+    const resultCard = document.querySelector("#result-card");
+    const resultBadge = document.querySelector("#result-badge");
+    const placeholder = document.querySelector("#preview-placeholder");
+    const video = document.querySelector("#video-preview");
+    const hlsPlayer = document.querySelector("#hls-player");
+    const downloadLink = document.querySelector("#download-link");
+    let objectUrl;
+
+    video.addEventListener("error", () => {
+      progressMessage.textContent =
+        "Preview unavailable in this browser. The encoded download is still available.";
+    });
+
+    function formatBytes(bytes) {
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function setMode() {
+      const isHls = outputMode.value === "hls";
+      codecControl.hidden = isHls;
+      modeNote.textContent = isHls
+        ? "HLS ladder: 1080p · 5 Mbps, 720p · 2.5 Mbps, 480p · 1 Mbps, 360p · 600 kbps. Higher rungs than the source are skipped."
+        : "One encoded download. Browser playback depends on codec support.";
+      submitButton.textContent = isHls ? "Build HLS ladder" : "Encode video";
+    }
+
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      fileDetail.textContent = file
+        ? `${file.name} · ${formatBytes(file.size)}`
+        : "No file selected";
+    });
+
+    for (const eventName of ["dragenter", "dragover"]) {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.add("dragging");
+      });
+    }
+    for (const eventName of ["dragleave", "drop"]) {
+      dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropZone.classList.remove("dragging");
+      });
+    }
+    dropZone.addEventListener("drop", (event) => {
+      const files = event.dataTransfer.files;
+      if (!files.length) return;
+      fileInput.files = files;
+      fileInput.dispatchEvent(new Event("change"));
+    });
+    outputMode.addEventListener("change", setMode);
+
+    function showError(message) {
+      progressMessage.textContent = message;
+      progressValue.textContent = "";
+      progress.value = 0;
+      resultBadge.textContent = "Error";
+      resultBadge.style.color = "#ff9f9f";
+      resultCard.hidden = false;
+    }
+
+    function clearPreviousResult() {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = undefined;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      video.hidden = true;
+      hlsPlayer.src = "about:blank";
+      hlsPlayer.hidden = true;
+      downloadLink.removeAttribute("href");
+      downloadLink.hidden = true;
+      placeholder.hidden = false;
+      resultBadge.textContent = "Working";
+      resultBadge.style.color = "";
+    }
+
+    function readApiError(blob) {
+      return blob.text().then((text) => {
+        try {
+          return JSON.parse(text).detail || text;
+        } catch {
+          return text || "The server could not process this video.";
+        }
+      });
+    }
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) return;
+
+      const isHls = outputMode.value === "hls";
+      const body = new FormData();
+      body.append("file", file);
+      if (!isHls) body.append("codec", codecSelect.value);
+
+      clearPreviousResult();
+      resultCard.hidden = false;
+      progressCard.hidden = false;
+      progressMessage.textContent = "Uploading video…";
+      progressValue.textContent = "0%";
+      progress.value = 0;
+      submitButton.disabled = true;
+
+      const request = new XMLHttpRequest();
+      request.open("POST", isHls ? "/video/ladder/hls" : "/video/convert");
+      request.responseType = isHls ? "json" : "blob";
+      request.upload.addEventListener("progress", (progressEvent) => {
+        if (!progressEvent.lengthComputable) return;
+        const percent = Math.round(progressEvent.loaded / progressEvent.total * 100);
+        progress.value = percent;
+        progressValue.textContent = `${percent}%`;
+      });
+      request.upload.addEventListener("load", () => {
+        progress.removeAttribute("value");
+        progressValue.textContent = "";
+        progressMessage.textContent = isHls
+          ? "Upload complete · encoding the HLS ladder…"
+          : "Upload complete · FFmpeg is encoding…";
+        resultBadge.textContent = "Encoding";
+      });
+      request.addEventListener("load", async () => {
+        submitButton.disabled = false;
+        if (request.status < 200 || request.status >= 300) {
+          const error = isHls
+            ? request.response?.detail || "The server could not process this video."
+            : await readApiError(request.response);
+          showError(error);
+          return;
+        }
+
+        progress.value = 100;
+        progressValue.textContent = "100%";
+        if (isHls) {
+          progressMessage.textContent =
+            "HLS ladder ready · press Play in the player below.";
+          hlsPlayer.src = request.response.player_url;
+          hlsPlayer.hidden = false;
+          placeholder.hidden = true;
+          resultBadge.textContent = "HLS ready";
+          downloadLink.href = request.response.master_playlist_url;
+          downloadLink.textContent = "↗ Open master playlist";
+          downloadLink.hidden = false;
+        } else {
+          objectUrl = URL.createObjectURL(request.response);
+          video.src = objectUrl;
+          video.hidden = false;
+          placeholder.hidden = true;
+          downloadLink.href = objectUrl;
+          const extension = {
+            "video/webm": "webm",
+            "video/mp4": "mp4",
+            "video/x-matroska": "mkv"
+          }[request.response.type] || "mp4";
+          downloadLink.download =
+            `${file.name.replace(/\.[^.]+$/, "")}_${codecSelect.value}.${extension}`;
+          downloadLink.textContent = "↓ Download encoded video";
+          downloadLink.hidden = false;
+          resultBadge.textContent = "Ready to play";
+          video.play().catch(() => {
+            progressMessage.textContent =
+              "Encoding complete · press play or download the result.";
+          });
+          progressMessage.textContent = "Encoding complete · preview or download the result.";
+        }
+      });
+      request.addEventListener("error", () => {
+        submitButton.disabled = false;
+        showError("Network error while contacting the video API.");
+      });
+      request.addEventListener("abort", () => {
+        submitButton.disabled = false;
+        showError("The request was cancelled.");
+      });
+      request.send(body);
+    });
+
+    setMode();
+  </script>
+</body>
+</html>
