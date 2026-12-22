@@ -1,0 +1,5 @@
+codec,encoder,speed_setting,target_video_kbps,encoding_seconds,file_size_bytes,duration_seconds,actual_file_kbps,vmaf_mean
+VP8,libvpx,cpu-used 4,2000,47.66025549999904,5006825,20.0,2002.73,86.447573
+VP9,libvpx-vp9,cpu-used 4,2000,164.13283110002521,4539810,20.0,1815.924,93.547367
+H.265,libx265,preset fast,2000,61.67882079991978,5085454,20.0,2034.1816000000001,94.569343
+AV1,libaom-av1,cpu-used 8,2000,118.03902649995871,4900736,20.0,1960.2944,96.250857

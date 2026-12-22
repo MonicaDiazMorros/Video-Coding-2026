@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adaptive HLS video player</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+    body { margin: 0 auto; max-width: 900px; padding: 2rem 1rem; }
+    h1 { margin-top: 0; }
+    form, .quality-row { align-items: center; display: flex; flex-wrap: wrap; gap: 1rem; }
+    video { background: #111; display: block; margin: 1.25rem 0; max-height: 65vh; width: 100%; }
+    button, select { font: inherit; padding: .45rem .7rem; }
+    [hidden] { display: none !important; }
+    #status { min-height: 1.5em; }
+    .hint { opacity: .75; }
+  </style>
+</head>
+<body>
+  <h1>Adaptive HLS player</h1>
+  <p id="upload-description">Upload a video to build its HLS ladder, then select Auto or a rendition.</p>
+  <form id="upload-form">
+    <label for="video-file">Video file</label>
+    <input id="video-file" name="file" type="file" accept="video/*" required>
+    <button id="build-button" type="submit">Build HLS ladder</button>
+  </form>
+  <video id="video" controls playsinline></video>
+  <div class="quality-row">
+    <label for="quality">Quality</label>
+    <select id="quality" disabled>
+      <option value="-1">Auto</option>
+    </select>
+      <button id="play-button" type="button" disabled>Play stream</button>
+  </div>
+  <p id="status" role="status" aria-live="polite">Choose a video to begin.</p>
+  <p class="hint">Manual quality changes take effect at the next segment.</p>
+
+  <script>
+    const form = document.querySelector("#upload-form");
+    const fileInput = document.querySelector("#video-file");
+    const buildButton = document.querySelector("#build-button");
+    const video = document.querySelector("#video");
+    const quality = document.querySelector("#quality");
+    const playButton = document.querySelector("#play-button");
+    const status = document.querySelector("#status");
+    let hls;
+    let activeLevel = -1;
+    let hlsStarted = false;
+
+    function updatePlaybackStatus() {
+      if (!hls || activeLevel < 0) return;
+      const level = hls.levels[activeLevel];
+      const state = video.paused ? "Selected" : "Playing";
+      const decodedSize = video.videoWidth
+        ? ` · decoded ${video.videoWidth}×${video.videoHeight}`
+        : "";
+      status.textContent = `${state}: ${level.height}p (${level.width}×${level.height})${decodedSize}`;
+    }
+
+    function loadStream(masterUrl) {
+      if (hls) {
+        hls.destroy();
+        hls = undefined;
+      }
+      activeLevel = -1;
+      hlsStarted = false;
+      quality.replaceChildren(new Option("Auto", "-1"));
+      quality.disabled = true;
+      playButton.disabled = true;
+      playButton.textContent = "Play stream";
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+
+      const absoluteUrl = new URL(masterUrl, location.href).href;
+      if (window.Hls && Hls.isSupported()) {
+        hls = new Hls({
+          autoStartLoad: false,
+          capLevelToPlayerSize: false,
+          maxBufferLength: 8
+        });
+        hls.loadSource(absoluteUrl);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          const levels = hls.levels
+            .map((level, index) => ({ ...level, index }))
+            .sort((a, b) => b.height - a.height);
+          for (const level of levels) {
+            quality.add(new Option(
+              `${level.height}p (${Math.round(level.bitrate / 1000)} kbps)`,
+              String(level.index)
+            ));
+          }
+          quality.disabled = false;
+          playButton.disabled = false;
+          status.textContent = "Stream ready. Press play, then choose a quality.";
+        });
+        hls.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => {
+          activeLevel = data.level;
+          updatePlaybackStatus();
+        });
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            const reason = data.error?.message || data.reason;
+            status.textContent = reason
+              ? `Playback error: ${data.details} (${reason})`
+              : `Playback error: ${data.details}`;
+          }
+        });
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = absoluteUrl;
+        playButton.disabled = false;
+        status.textContent =
+          "Native HLS playback is available; manual rendition selection requires hls.js.";
+      } else {
+        status.textContent =
+          "This browser cannot play HLS. Use a browser with Media Source Extensions.";
+      }
+    }
+
+    video.addEventListener("playing", updatePlaybackStatus);
+    video.addEventListener("playing", () => {
+      playButton.textContent = "Pause";
+    });
+    video.addEventListener("pause", () => {
+      playButton.textContent = "Play stream";
+      updatePlaybackStatus();
+    });
+    video.addEventListener("resize", updatePlaybackStatus);
+    video.addEventListener("play", () => {
+      if (hls && !hlsStarted) {
+        hlsStarted = true;
+        hls.startLoad();
+      }
+    });
+    playButton.addEventListener("click", async () => {
+      if (!video.paused) {
+        video.pause();
+        return;
+      }
+      try {
+        await video.play();
+      } catch {
+        status.textContent = "Playback did not start. Try pressing Play again.";
+      }
+    });
+
+    quality.addEventListener("change", () => {
+      if (!hls) return;
+      hls.currentLevel = Number(quality.value);
+      status.textContent = quality.value === "-1"
+        ? "Automatic quality selection enabled."
+        : `Switching to ${hls.levels[Number(quality.value)].height}p…`;
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const file = fileInput.files[0];
+      if (!file) return;
+      buildButton.disabled = true;
+      status.textContent = "Uploading and encoding HLS renditions…";
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const response = await fetch("/video/ladder/hls", {
+          method: "POST",
+          body
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || "HLS generation failed");
+        history.replaceState(null, "", result.player_url);
+        loadStream(result.master_playlist_url);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        buildButton.disabled = false;
+      }
+    });
+
+    const streamId = new URLSearchParams(location.search).get("stream_id");
+    if (streamId) {
+      form.hidden = true;
+      document.querySelector("#upload-description").hidden = true;
+      loadStream(`/video/streams/${encodeURIComponent(streamId)}/assets/master.m3u8`);
+    }
+  </script>
+</body>
+</html>
