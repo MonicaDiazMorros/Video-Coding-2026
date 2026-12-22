@@ -213,25 +213,13 @@ def build_master_playlist(renditions: list[HLSRendition]) -> str:
 
 
 def probe_hls_codecs(segment_path: Path) -> str:
-    result = run_media_command(
-        [
-            FFPROBE_BINARY,
-            "-v",
-            "error",
-            "-show_entries",
-            "stream=codec_name,profile,level",
-            "-of",
-            "json",
-            str(segment_path),
-        ],
-        timeout_seconds=60,
-        timeout_detail="FFprobe inspection timed out",
+    result = run_ffprobe(
+        segment_path,
+        "stream=codec_name,profile,level",
         failure_detail="Could not inspect an HLS rendition",
-        unavailable_detail="FFprobe is unavailable",
-        start_error_detail="FFprobe could not be started",
     )
     try:
-        streams = json.loads(result.stdout)["streams"]
+        streams = json.loads(result)["streams"]
         codecs = []
         for stream in streams:
             if stream["codec_name"] == "h264":
@@ -301,6 +289,28 @@ def run_media_command(
         raise HTTPException(status_code=500, detail=start_error_detail) from error
 
 
+def run_ffprobe(
+    input_path: Path,
+    show_entries: str,
+    *,
+    failure_detail: str,
+    select_streams: str | None = None,
+) -> str:
+    args = [FFPROBE_BINARY, "-v", "error"]
+    if select_streams is not None:
+        args.extend(["-select_streams", select_streams])
+    args.extend(["-show_entries", show_entries, "-of", "json", str(input_path)])
+    result = run_media_command(
+        args,
+        timeout_seconds=60,
+        timeout_detail="FFprobe inspection timed out",
+        failure_detail=failure_detail,
+        unavailable_detail="FFprobe is unavailable",
+        start_error_detail="FFprobe could not be started",
+    )
+    return result.stdout
+
+
 def stage_upload(file: UploadFile, input_path: Path) -> int:
     total_bytes = 0
     with input_path.open("wb") as destination:
@@ -322,27 +332,14 @@ def stage_upload(file: UploadFile, input_path: Path) -> int:
 
 
 def probe_video_dimensions(input_path: Path) -> tuple[int, int]:
-    result = run_media_command(
-        [
-            FFPROBE_BINARY,
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height",
-            "-of",
-            "json",
-            str(input_path),
-        ],
-        timeout_seconds=60,
-        timeout_detail="FFprobe inspection timed out",
+    result = run_ffprobe(
+        input_path,
+        "stream=width,height",
         failure_detail="Could not inspect the uploaded video",
-        unavailable_detail="FFprobe is unavailable",
-        start_error_detail="FFprobe could not be started",
+        select_streams="v:0",
     )
     try:
-        stream = json.loads(result.stdout)["streams"][0]
+        stream = json.loads(result)["streams"][0]
         width, height = int(stream["width"]), int(stream["height"])
     except (IndexError, KeyError, TypeError, ValueError) as error:
         raise HTTPException(
@@ -357,74 +354,49 @@ def probe_video_dimensions(input_path: Path) -> tuple[int, int]:
     return width, height
 
 
-def probe_video_info(input_path: Path) -> dict[str, int | float | str]:
-    result = run_media_command(
-        [
-            FFPROBE_BINARY,
-            "-v",
-            "error",
-            "-show_entries",
-            (
-                "stream=codec_type,codec_name,width,height,avg_frame_rate,"
-                "r_frame_rate,duration:format=duration"
-            ),
-            "-of",
-            "json",
-            str(input_path),
-        ],
-        timeout_seconds=60,
-        timeout_detail="FFprobe inspection timed out",
-        failure_detail="Could not inspect the uploaded video",
-        unavailable_detail="FFprobe is unavailable",
-        start_error_detail="FFprobe could not be started",
+def _parse_frame_rate(stream: dict[str, object]) -> float | None:
+    for rate_value in (stream.get("avg_frame_rate"), stream.get("r_frame_rate")):
+        if not isinstance(rate_value, (int, float, str)):
+            continue
+        try:
+            parsed_rate = float(Fraction(rate_value))
+        except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+            continue
+        if isfinite(parsed_rate) and parsed_rate > 0:
+            return parsed_rate
+    return None
+
+
+def _parse_video_info(stdout: str) -> dict[str, int | float | str]:
+    metadata = json.loads(stdout)
+    if not isinstance(metadata, dict):
+        raise ValueError("FFprobe returned invalid metadata")
+    streams = metadata.get("streams")
+    if not isinstance(streams, list):
+        raise ValueError("FFprobe did not return a stream list")
+    stream = next(
+        (
+            item
+            for item in streams
+            if isinstance(item, dict) and item.get("codec_type") == "video"
+        ),
+        None,
     )
-    try:
-        metadata = json.loads(result.stdout)
-        if not isinstance(metadata, dict):
-            raise ValueError("FFprobe returned invalid metadata")
-        streams = metadata.get("streams")
-        if not isinstance(streams, list):
-            raise ValueError("FFprobe did not return a stream list")
-        stream = next(
-            (
-                item
-                for item in streams
-                if isinstance(item, dict) and item.get("codec_type") == "video"
-            ),
-            None,
-        )
-        if stream is None:
-            raise ValueError("FFprobe did not return a video stream")
+    if stream is None:
+        raise ValueError("FFprobe did not return a video stream")
 
-        width, height = int(stream["width"]), int(stream["height"])
-        codec = stream["codec_name"]
-        format_metadata = metadata.get("format")
-        duration_value = (
-            format_metadata.get("duration")
-            if isinstance(format_metadata, dict)
-            else None
-        )
-        if duration_value is None:
-            duration_value = stream.get("duration")
-        duration = float(duration_value)
-        frame_rate = None
-        for rate_value in (
-            stream.get("avg_frame_rate"),
-            stream.get("r_frame_rate"),
-        ):
-            try:
-                parsed_rate = float(Fraction(rate_value))
-            except (TypeError, ValueError, ZeroDivisionError, OverflowError):
-                continue
-            if isfinite(parsed_rate) and parsed_rate > 0:
-                frame_rate = parsed_rate
-                break
-    except (IndexError, KeyError, TypeError, ValueError, OverflowError) as error:
-        raise HTTPException(
-            status_code=400,
-            detail="Uploaded file does not contain a valid video stream",
-        ) from error
-
+    width, height = int(stream["width"]), int(stream["height"])
+    codec = stream["codec_name"]
+    format_metadata = metadata.get("format")
+    duration_value = (
+        format_metadata.get("duration")
+        if isinstance(format_metadata, dict)
+        else None
+    )
+    if duration_value is None:
+        duration_value = stream.get("duration")
+    duration = float(duration_value)
+    frame_rate = _parse_frame_rate(stream)
     if (
         width < 2
         or height < 2
@@ -434,10 +406,8 @@ def probe_video_info(input_path: Path) -> dict[str, int | float | str]:
         or duration <= 0
         or frame_rate is None
     ):
-        raise HTTPException(
-            status_code=400,
-            detail="Uploaded file does not contain a valid video stream",
-        )
+        raise ValueError("FFprobe returned invalid video metadata")
+
     return {
         "duration": duration,
         "width": width,
@@ -445,6 +415,24 @@ def probe_video_info(input_path: Path) -> dict[str, int | float | str]:
         "frame_rate": frame_rate,
         "video_codec": codec.strip(),
     }
+
+
+def probe_video_info(input_path: Path) -> dict[str, int | float | str]:
+    result = run_ffprobe(
+        input_path,
+        (
+            "stream=codec_type,codec_name,width,height,avg_frame_rate,"
+            "r_frame_rate,duration:format=duration"
+        ),
+        failure_detail="Could not inspect the uploaded video",
+    )
+    try:
+        return _parse_video_info(result)
+    except (IndexError, KeyError, TypeError, ValueError, OverflowError) as error:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file does not contain a valid video stream",
+        ) from error
 
 
 def select_ladder_profiles(source_height: int) -> tuple[LadderProfile, ...]:
