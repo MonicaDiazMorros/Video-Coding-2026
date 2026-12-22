@@ -11,6 +11,11 @@ from pydantic import BaseModel, Field
 from services.resize_video import resize_video
 from services.chroma_video import chroma_video
 from services.video import get_video_info
+from services.bbb_container import create_bbb_container
+from services.track_counter import count_tracks
+from services.motion_vectors import create_motion_vectors
+from services.yuv_histogram import create_yuv_histogram
+from services.gop_explorer import explore_gop
 
 app = FastAPI(title="Seminar2 FFmpeg Worker")
 DATA_DIR = Path("/data").resolve()
@@ -87,3 +92,169 @@ def video_info(request: VideoInfoRequest):
         raise HTTPException(status_code=400, detail="Could not read video metadata") from error
     except ValueError as error:
         raise HTTPException(status_code=400, detail="Could not read video metadata") from error
+
+class BBBContainerRequest(BaseModel):
+    input_path: str
+    output_path: str
+
+
+@app.post("/video/bbb-container")
+def bbb_container(request: BBBContainerRequest):
+    source = validate_data_path(
+        request.input_path, must_exist=True
+    )
+    target = validate_data_path(
+        request.output_path, must_exist=False
+    )
+
+    if source == target:
+        raise HTTPException(
+            status_code=400,
+            detail="Input and output paths must be different",
+        )
+
+    with FFMPEG_SEMAPHORE:
+        try:
+            result = create_bbb_container(source, target)
+        except subprocess.CalledProcessError as error:
+            raise HTTPException(
+                status_code=400,
+                detail="FFmpeg container creation failed",
+            ) from error
+        except subprocess.TimeoutExpired as error:
+            raise HTTPException(
+                status_code=504,
+                detail="FFmpeg conversion timed out",
+            ) from error
+
+    return {"output_path": result}
+
+class TrackCounterRequest(BaseModel):
+    input_path: str
+
+
+@app.post("/video/track-counter")
+def track_counter(request: TrackCounterRequest):
+    source = validate_data_path(
+        request.input_path, must_exist=True
+    )
+
+    with FFMPEG_SEMAPHORE:
+        try:
+            return count_tracks(source)
+
+        except subprocess.CalledProcessError as error:
+            raise HTTPException(
+                status_code=400,
+                detail="Could not read video tracks"
+            ) from error
+
+        except subprocess.TimeoutExpired as error:
+            raise HTTPException(
+                status_code=504,
+                detail="FFprobe timed out"
+            ) from error
+
+class MotionVectorsRequest(BaseModel):
+    input_path: str
+    output_path: str
+
+
+@app.post("/video/motion-vectors")
+def motion_vectors(request: MotionVectorsRequest):
+    source = validate_data_path(
+        request.input_path, must_exist=True
+    )
+
+    target = validate_data_path(
+        request.output_path, must_exist=False
+    )
+
+    if source == target:
+        raise HTTPException(
+            status_code=400,
+            detail="Input and output paths must be different"
+        )
+
+    with FFMPEG_SEMAPHORE:
+        try:
+            result = create_motion_vectors(source, target)
+
+        except subprocess.CalledProcessError as error:
+            raise HTTPException(
+                status_code=400,
+                detail="Motion vector visualization failed"
+            ) from error
+
+        except subprocess.TimeoutExpired as error:
+            raise HTTPException(
+                status_code=504,
+                detail="FFmpeg conversion timed out"
+            ) from error
+
+    return {"output_path": result}
+
+class YUVHistogramRequest(BaseModel):
+    input_path: str
+    output_path: str
+
+
+@app.post("/video/yuv-histogram")
+def yuv_histogram(request: YUVHistogramRequest):
+    source = validate_data_path(
+        request.input_path, must_exist=True
+    )
+
+    target = validate_data_path(
+        request.output_path, must_exist=False
+    )
+
+    if source == target:
+        raise HTTPException(
+            status_code=400,
+            detail="Input and output paths must be different"
+        )
+
+    with FFMPEG_SEMAPHORE:
+        try:
+            result = create_yuv_histogram(source, target)
+
+        except subprocess.CalledProcessError as error:
+            raise HTTPException(
+                status_code=400,
+                detail="YUV histogram generation failed"
+            ) from error
+
+        except subprocess.TimeoutExpired as error:
+            raise HTTPException(
+                status_code=504,
+                detail="FFmpeg conversion timed out"
+            ) from error
+
+    return {"output_path": result}
+
+class GOPExplorerRequest(BaseModel):
+    input_path: str
+
+
+@app.post("/video/gop-explorer")
+def gop_explorer(request: GOPExplorerRequest):
+    source = validate_data_path(
+        request.input_path, must_exist=True
+    )
+
+    with FFMPEG_SEMAPHORE:
+        try:
+            return explore_gop(source)
+
+        except subprocess.CalledProcessError as error:
+            raise HTTPException(
+                status_code=400,
+                detail="GOP analysis failed"
+            ) from error
+
+        except subprocess.TimeoutExpired as error:
+            raise HTTPException(
+                status_code=504,
+                detail="FFprobe timed out"
+            ) from error

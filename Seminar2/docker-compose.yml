@@ -10,6 +10,7 @@ services:
     environment:
       DATA_DIR: /data
       FFMPEG_URL: http://ffmpeg:8001
+      SOURCE_VIDEO: ${SOURCE_VIDEO:-bbb_sunflower_1080p_30fps_normal.mp4}
     depends_on:
       ffmpeg:
         condition: service_healthy

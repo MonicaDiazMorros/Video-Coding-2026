@@ -12,10 +12,18 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from services.ffmpeg_client import chroma_video_remote, resize_video_remote, video_info_remote
+from services.ffmpeg_client import bbb_container_remote
+from services.ffmpeg_client import track_counter_remote
+from services.ffmpeg_client import motion_vectors_remote
+from services.ffmpeg_client import yuv_histogram_remote
+from services.ffmpeg_client import gop_explorer_remote
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 DATA_DIR = Path(os.getenv("DATA_DIR", str(DEFAULT_DATA_DIR))).resolve()
-SOURCE_VIDEO = DATA_DIR / "bbb_sunflower_1080p_30fps_normal.mp4"
+
+SOURCE_VIDEO = DATA_DIR / os.getenv(
+    "SOURCE_VIDEO", "bbb_sunflower_1080p_30fps_normal.mp4"
+)
 app = FastAPI(title="Big Buck Bunny Resolution Converter")
 CHROMA_MODES = ("4:4:4", "4:2:2", "4:2:0")
 MAX_VIDEO_INFO_UPLOAD_BYTES = 512 * 1024 * 1024
@@ -145,3 +153,238 @@ def change_video_chroma(request: ChromaRequest):
 def compare_chroma_sizes():
     results = [convert_chroma(mode) for mode in CHROMA_MODES]
     return {"settings": {"codec": "H.264", "preset": "veryfast", "crf": 23, "audio": "copied"}, "results": results}
+
+@app.post("/video/bbb-container")
+def build_bbb_container():
+    """Create a 20-second MP4 with three audio tracks."""
+
+    if not SOURCE_VIDEO.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Big Buck Bunny source video not found",
+        )
+
+    output_name = f"bbb_20s_{uuid.uuid4().hex}.mp4"
+    output_path = DATA_DIR / output_name
+
+    try:
+        bbb_container_remote(
+            str(SOURCE_VIDEO), str(output_path)
+        )
+    except requests.Timeout as error:
+        raise HTTPException(
+            status_code=504,
+            detail="FFmpeg service timed out",
+        ) from error
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service unavailable or failed",
+        ) from error
+
+    return {
+        "filename": output_name,
+        "size_bytes": output_path.stat().st_size,
+        "video_url": f"/video/output/{output_name}",
+    }
+
+@app.post("/video/track-counter")
+def video_track_counter(filename: str):
+    """Count and identify the tracks of an MP4 file."""
+
+    source = (DATA_DIR / filename).resolve()
+
+    if (
+        Path(filename).name != filename
+        or not source.is_relative_to(DATA_DIR)
+        or source.suffix.lower() != ".mp4"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid MP4 filename"
+        )
+
+    if not source.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Video not found"
+        )
+
+    try:
+        return track_counter_remote(str(source))
+
+    except requests.Timeout as error:
+        raise HTTPException(
+            status_code=504,
+            detail="FFmpeg service timed out"
+        ) from error
+
+    except requests.HTTPError as error:
+        if error.response is not None and error.response.status_code == 400:
+            raise HTTPException(
+                status_code=400,
+                detail="Could not read video tracks"
+            ) from error
+
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service failed"
+        ) from error
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service unavailable"
+        ) from error
+
+@app.post("/video/motion-vectors")
+def video_motion_vectors(filename: str):
+    """Visualize macroblocks and motion vectors."""
+
+    source = (DATA_DIR / filename).resolve()
+
+    if (
+        Path(filename).name != filename
+        or not source.is_relative_to(DATA_DIR)
+        or source.suffix.lower() != ".mp4"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid MP4 filename"
+        )
+
+    if not source.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Video not found"
+        )
+
+    output_name = f"bbb_motion_vectors_{uuid.uuid4().hex}.mp4"
+    output_path = DATA_DIR / output_name
+
+    try:
+        motion_vectors_remote(
+            str(source), str(output_path)
+        )
+
+    except requests.Timeout as error:
+        raise HTTPException(
+            status_code=504,
+            detail="FFmpeg service timed out"
+        ) from error
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service unavailable or failed"
+        ) from error
+
+    return {
+        "filename": output_name,
+        "size_bytes": output_path.stat().st_size,
+        "video_url": f"/video/output/{output_name}",
+    }
+
+@app.post("/video/yuv-histogram")
+def video_yuv_histogram(filename: str):
+    """Generate a video displaying YUV histograms."""
+
+    source = (DATA_DIR / filename).resolve()
+
+    if (
+        Path(filename).name != filename
+        or not source.is_relative_to(DATA_DIR)
+        or source.suffix.lower() != ".mp4"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid MP4 filename"
+        )
+
+    if not source.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Video not found"
+        )
+
+    output_name = f"bbb_histogram_{uuid.uuid4().hex}.mp4"
+    output_path = DATA_DIR / output_name
+
+    try:
+        yuv_histogram_remote(
+            str(source), str(output_path)
+        )
+
+    except requests.Timeout as error:
+        raise HTTPException(
+            status_code=504,
+            detail="FFmpeg service timed out"
+        ) from error
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service unavailable or failed"
+        ) from error
+
+    return {
+        "filename": output_name,
+        "size_bytes": output_path.stat().st_size,
+        "video_url": f"/video/output/{output_name}",
+    }
+
+@app.post("/video/gop-explorer")
+def video_gop_explorer(filename: str):
+    """Analyze the GOP structure of an MP4 video."""
+
+    source = (DATA_DIR / filename).resolve()
+
+    if (
+        Path(filename).name != filename
+        or not source.is_relative_to(DATA_DIR)
+        or source.suffix.lower() != ".mp4"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid MP4 filename"
+        )
+
+    if not source.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Video not found"
+        )
+
+    try:
+        return gop_explorer_remote(str(source))
+
+    except requests.Timeout as error:
+        raise HTTPException(
+            status_code=504,
+            detail="FFmpeg service timed out"
+        ) from error
+
+    except requests.HTTPError as error:
+        if error.response is not None:
+            if error.response.status_code == 400:
+                raise HTTPException(
+                    status_code=400,
+                    detail="GOP analysis failed"
+                ) from error
+
+            if error.response.status_code == 504:
+                raise HTTPException(
+                    status_code=504,
+                    detail="FFprobe timed out"
+                ) from error
+
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service failed"
+        ) from error
+
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="FFmpeg service unavailable"
+        ) from error
