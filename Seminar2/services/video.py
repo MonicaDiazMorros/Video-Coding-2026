@@ -55,13 +55,19 @@ def get_video_info(path: str | Path) -> dict[str, Any]:
 
     stream = streams[0]
     try:
-        duration = float(metadata["format"]["duration"])
+        duration = _number(metadata["format"]["duration"])
         width = int(stream["width"])
         height = int(stream["height"])
         frame_rate = _number(stream.get("avg_frame_rate")) or _number(stream.get("r_frame_rate"))
-        if frame_rate is None:
-            raise ValueError("Frame rate is missing")
+        if duration is None or duration <= 0:
+            raise ValueError("Duration must be finite and positive")
+        if width <= 0 or height <= 0:
+            raise ValueError("Resolution must be positive")
+        if frame_rate is None or frame_rate <= 0:
+            raise ValueError("Frame rate must be finite and positive")
         codec = stream["codec_name"]
+        if not isinstance(codec, str) or not codec.strip():
+            raise ValueError("Video codec is missing")
         profile = stream.get("profile")
         level = _integer(stream.get("level"))
         bitrate = _integer(stream.get("bit_rate")) or _integer(metadata.get("format", {}).get("bit_rate"))
