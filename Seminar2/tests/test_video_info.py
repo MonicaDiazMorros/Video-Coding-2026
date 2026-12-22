@@ -74,6 +74,48 @@ def test_get_video_info_rejects_missing_video_stream(monkeypatch, tmp_path):
         get_video_info(tmp_path / "audio.mp4")
 
 
+@pytest.mark.parametrize(
+    "section, field, value",
+    [
+        ("format", "duration", "nan"),
+        ("format", "duration", "inf"),
+        ("format", "duration", "0"),
+        ("format", "duration", "-1"),
+        ("streams", "width", 0),
+        ("streams", "height", -1),
+        ("streams", "frame_rates", "0/0"),
+        ("streams", "codec_name", ""),
+    ],
+)
+def test_get_video_info_rejects_invalid_required_metadata(
+    monkeypatch, tmp_path, section, field, value
+):
+    metadata = {
+        "format": {"duration": "12.5"},
+        "streams": [{
+            "width": 1920,
+            "height": 1080,
+            "avg_frame_rate": "30/1",
+            "r_frame_rate": "30/1",
+            "codec_name": "h264",
+        }],
+    }
+    if field == "frame_rates":
+        metadata["streams"][0]["avg_frame_rate"] = value
+        metadata["streams"][0]["r_frame_rate"] = value
+    else:
+        target = metadata[section] if section == "format" else metadata["streams"][0]
+        target[field] = value
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps(metadata)),
+    )
+
+    with pytest.raises(ValueError, match="incomplete or invalid"):
+        get_video_info(tmp_path / "invalid.mp4")
+
+
 def test_get_video_info_propagates_ffprobe_failure(monkeypatch, tmp_path):
     def fail(*args, **kwargs):
         raise subprocess.CalledProcessError(1, args[0])
