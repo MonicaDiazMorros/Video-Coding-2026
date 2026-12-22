@@ -213,3 +213,85 @@ Result: 4 passed, 1 warning in 0.68s.
 > Follow AI_CONTEXT.md and the existing two-container
 > architecture. Include validation, error handling,
 > automated tests and JSON verification.
+
+### Experimental configuration
+
+Three versions of the same 20-second Big Buck Bunny
+clip were encoded using H.264, CRF 23 and the veryfast
+preset. Scene-change keyframe insertion was disabled.
+
+### Local verification
+
+| Video | GOP | BF | I  | P   | B | Size (bytes) |
+|-------|-----|----|----|-----|---|--------------|
+| A     | 12  | 0  | 40 | 440 | 0 | 14012769 |
+| B     | 48  | 0  | 10 | 470 | 0 | 9721920 |
+| C     | 48  | 3  | 10 | 183 |287| 7294145 |
+
+All three videos contain 480 frames.
+
+### Endpoint verification
+
+The three encoded videos were successfully analyzed
+through the FastAPI endpoint running in Docker.
+
+The complete JSON responses were saved in:
+- examples/gop_a_response.json
+- examples/gop_b_response.json
+- examples/gop_c_response.json
+
+### Automated tests
+
+Result: 4 passed, 1 warning in 0.68s.
+
+## Exercise 10 – Prompt Battle: ChatGPT vs Gemini
+
+### Methodology
+
+We selected the Track Counter endpoint from Exercise 6 and implemented it using two different AI assistants: ChatGPT and Gemini.
+
+The Gemini implementation was integrated into a separate temporary copy of the project to preserve the original implementation. Both solutions were tested using the same MP4 file generated in Exercise 5.
+
+### Comparison
+
+| Criteria | ChatGPT | Gemini |
+|---|---|---|
+| Endpoint works | Yes | Yes |
+| Service LOC (non-empty lines) | 35 | 40 |
+| Test LOC (non-empty lines) | 48 | 98 |
+| Tests passed | 4/4 | 8/8 |
+| Test success rate | 100% | 100% |
+| Test execution time | 0.56 s | 0.59 s |
+| Correct track count | 4 | 4 |
+| Input method | Existing filename | File upload |
+| Correct track types and codecs | Yes | Yes |
+
+### Verification
+
+Both implementations successfully identified the four tracks contained in the MP4 file:
+
+- Track 0: Video – H.264
+- Track 1: Audio – AAC
+- Track 2: Audio – MP3
+- Track 3: Audio – AC3
+
+The JSON responses are available in `examples/track_counter_response.json` and `examples/gemini_track_counter_response.json`.
+
+### Integration issues
+
+During the integration of Gemini's implementation, two issues were encountered:
+
+- A missing `MotionVectorsRequest` class prevented the FFmpeg container from starting.
+- A Docker port conflict occurred because the original implementation was already using port 8000. This was solved by assigning port 8002 to the Gemini implementation.
+
+Neither issue was confirmed to be a defect in Gemini's Track Counter logic.
+
+### Verdict
+
+Both AI assistants successfully implemented the Track Counter endpoint. ChatGPT produced a more compact service, while Gemini generated a more extensive test suite covering additional error scenarios.
+
+Gemini also implemented direct file uploading, whereas ChatGPT used files already available in the shared data directory.
+
+We decided to retain the ChatGPT implementation because it integrates consistently with the other endpoints developed during this seminar. However, Gemini's additional error-handling tests provide useful ideas for future improvements.
+
+The comparison has some limitations: the implementations use different input methods and test suites, and the original development time was not recorded. Therefore, the execution times and number of tests alone cannot establish which AI assistant is better.
