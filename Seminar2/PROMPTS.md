@@ -295,3 +295,5 @@ Gemini also implemented direct file uploading, whereas ChatGPT used files alread
 We decided to retain the ChatGPT implementation because it integrates consistently with the other endpoints developed during this seminar. However, Gemini's additional error-handling tests provide useful ideas for future improvements.
 
 The comparison has some limitations: the implementations use different input methods and test suites, and the original development time was not recorded. Therefore, the execution times and number of tests alone cannot establish which AI assistant is better.
+
+The integration, debugging and verification of Gemini's implementation took approximately 30 minutes. The original ChatGPT implementation time was not recorded, so a direct comparison of development time was not possible.
